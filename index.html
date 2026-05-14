@@ -4,90 +4,209 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ZYChat Web</title>
+
     <style>
-        body { font-family: sans-serif; background: #121212; color: #e0e0e0; display: flex; flex-direction: column; height: 100vh; margin: 0; }
-        #chat-box { flex: 1; overflow-y: auto; padding: 20px; border-bottom: 1px solid #333; }
-        .msg { margin-bottom: 10px; padding: 5px; border-radius: 4px; background: #1e1e1e; }
-        .time { color: #888; font-size: 0.8em; margin-right: 8px; }
-        .user { font-weight: bold; color: #4caf50; margin-right: 8px; }
-        .input-area { padding: 20px; display: flex; gap: 10px; background: #181818; }
-        input { flex: 1; padding: 12px; border-radius: 4px; border: 1px solid #444; background: #252525; color: white; }
-        button { padding: 10px 20px; background: #4caf50; border: none; color: white; border-radius: 4px; cursor: pointer; }
+        body {
+            font-family: sans-serif;
+            background: #121212;
+            color: #e0e0e0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            margin: 0;
+        }
+
+        #chat-box {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            border-bottom: 1px solid #333;
+        }
+
+        .msg {
+            margin-bottom: 10px;
+            padding: 8px;
+            border-radius: 4px;
+            background: #1e1e1e;
+        }
+
+        .time {
+            color: #888;
+            font-size: 0.8em;
+            margin-right: 8px;
+        }
+
+        .user {
+            font-weight: bold;
+            color: #4caf50;
+            margin-right: 8px;
+        }
+
+        .input-area {
+            padding: 20px;
+            display: flex;
+            gap: 10px;
+            background: #181818;
+        }
+
+        input {
+            flex: 1;
+            padding: 12px;
+            border-radius: 4px;
+            border: 1px solid #444;
+            background: #252525;
+            color: white;
+        }
+
+        button {
+            padding: 10px 20px;
+            background: #4caf50;
+            border: none;
+            color: white;
+            border-radius: 4px;
+            cursor: pointer;
+        }
     </style>
 </head>
+
 <body>
 
-    <div id="chat-box">
-        <div class="msg">Welcome to ZYChat. Logged in as: <span id="display-name">...</span></div>
+<div id="chat-box">
+    <div class="msg">
+        Welcome to ZYChat.
+        Logged in as: <span id="display-name">...</span>
     </div>
+</div>
 
-    <div class="input-area">
-        <input type="text" id="msg-input" placeholder="Type a message..." autocomplete="off">
-        <button onclick="sendMessage()">Send</button>
-    </div>
+<div class="input-area">
+    <input type="text" id="msg-input" placeholder="Type a message..." autocomplete="off">
+    <button onclick="sendMessage()">Send</button>
+</div>
 
-    <script>
-        // Decoded URL from your script
-        const DB_URL = "https://zhevcoin-24c84-default-rtdb.firebaseio.com/cli_number.json";
-        let lastMsg = "";
-        let username = prompt("Enter your username:") || "User";
-        document.getElementById('display-name').innerText = username;
+<script>
 
-        // Function to send data (Replacing your Python send_message)
-        async function sendMessage() {
-            const input = document.getElementById('msg-input');
-            const text = input.value.trim();
-            if (!text) return;
+    // Firebase URL
+    const DB_URL = "https://zhevcoin-24c84-default-rtdb.firebaseio.com/messages.json";
 
-            const messageData = {
+    let username = prompt("Enter your username:") || "User";
+    document.getElementById('display-name').innerText = username;
+
+    let lastRendered = "";
+
+    // SEND MESSAGE
+    async function sendMessage() {
+
+        const input = document.getElementById('msg-input');
+        const text = input.value.trim();
+
+        if (!text) return;
+
+        input.value = "";
+
+        try {
+
+            // Get existing messages
+            const response = await fetch(DB_URL);
+            let messages = await response.json();
+
+            if (!Array.isArray(messages)) {
+                messages = [];
+            }
+
+            // Add new message
+            messages.push({
                 user: username,
                 text: text,
-                time: new Date().toLocaleTimeString([], { hour12: false })
-            };
+                time: new Date().toLocaleTimeString([], {
+                    hour12: false
+                })
+            });
 
-            input.value = ""; // Clear input immediately for better UX
+            // Keep only last 5
+            messages = messages.slice(-5);
 
-            try {
-                await fetch(DB_URL, {
-                    method: 'PUT',
-                    body: JSON.stringify(messageData)
-                });
-            } catch (e) {
-                console.error("Send failed", e);
-            }
+            // Save back to Firebase
+            await fetch(DB_URL, {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(messages)
+            });
+
+        } catch (e) {
+            console.error("Send failed", e);
         }
+    }
 
-        // Function to fetch data (Replacing your Python receiver_loop)
-        async function fetchLatest() {
-            try {
-                const response = await fetch(DB_URL);
-                const data = await response.json();
+    // FETCH MESSAGES
+    async function fetchMessages() {
 
-                if (data && data.text) {
-                    const formatted = `[${data.time}] ${data.user}: ${data.text}`;
-                    
-                    if (formatted !== lastMsg) {
-                        const chatBox = document.getElementById('chat-box');
-                        const msgDiv = document.createElement('div');
-                        msgDiv.className = 'msg';
-                        msgDiv.innerHTML = `<span class="time">${data.time}</span><span class="user">${data.user}:</span><span>${data.text}</span>`;
-                        chatBox.appendChild(msgDiv);
-                        chatBox.scrollTop = chatBox.scrollHeight; // Auto-scroll
-                        lastMsg = formatted;
-                    }
-                }
-            } catch (e) {
-                console.error("Fetch failed", e);
-            }
+        try {
+
+            const response = await fetch(DB_URL);
+            const messages = await response.json();
+
+            if (!Array.isArray(messages)) return;
+
+            const currentState = JSON.stringify(messages);
+
+            // Prevent unnecessary rerender
+            if (currentState === lastRendered) return;
+
+            lastRendered = currentState;
+
+            const chatBox = document.getElementById('chat-box');
+
+            // Clear chat except welcome message
+            chatBox.innerHTML = `
+                <div class="msg">
+                    Welcome to ZYChat.
+                    Logged in as:
+                    <span id="display-name">${username}</span>
+                </div>
+            `;
+
+            // Render messages
+            messages.forEach(msg => {
+
+                const div = document.createElement('div');
+
+                div.className = 'msg';
+
+                div.innerHTML = `
+                    <span class="time">${msg.time}</span>
+                    <span class="user">${msg.user}:</span>
+                    <span>${msg.text}</span>
+                `;
+
+                chatBox.appendChild(div);
+            });
+
+            // Auto scroll
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+        } catch (e) {
+            console.error("Fetch failed", e);
         }
+    }
 
-        // Send on Enter key
-        document.getElementById('msg-input').addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') sendMessage();
+    // Enter key support
+    document.getElementById('msg-input')
+        .addEventListener('keypress', (e) => {
+
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
         });
 
-        // Poll for new messages every 1 second
-        setInterval(fetchLatest, 1000);
-    </script>
+    // Poll every second
+    setInterval(fetchMessages, 1000);
+
+    // Initial fetch
+    fetchMessages();
+
+</script>
+
 </body>
 </html>
